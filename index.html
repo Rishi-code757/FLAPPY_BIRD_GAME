@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Flappy Bird - Premium Edition</title>
+    <!-- Tailwind CSS for modern layout/UI styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for cute icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Quicksand:wght@500;700&display=swap');
+        
+        body {
+            background-color: #1a1a2e;
+            font-family: 'Quicksand', sans-serif;
+            touch-action: manipulation;
+            overflow: hidden;
+        }
+
+        .retro-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        /* Standardized scrollbars if needed, though we hide overflow */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1a1a2e;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #e94560;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen text-white p-2">
+
+    <!-- Game Container -->
+    <div class="relative w-full max-w-md bg-slate-900 rounded-3xl overflow-hidden shadow-2xl border-4 border-slate-700 flex flex-col items-center" style="height: 92vh; max-height: 800px;">
+        
+        <!-- Score Bar -->
+        <div class="absolute top-4 left-0 right-0 z-10 flex justify-between items-center px-6">
+            <div class="bg-black/40 backdrop-blur-md py-1 px-4 rounded-full flex items-center gap-2 border border-white/10">
+                <span class="text-xs text-yellow-400 font-bold uppercase tracking-wider">Score</span>
+                <span id="score-display" class="retro-font text-lg text-white">0</span>
+            </div>
+            <div class="bg-black/40 backdrop-blur-md py-1 px-4 rounded-full flex items-center gap-2 border border-white/10">
+                <i class="fa-solid fa-crown text-amber-400"></i>
+                <span id="best-display" class="retro-font text-lg text-amber-400">0</span>
+            </div>
+        </div>
+
+        <!-- Audio & Control Tips -->
+        <button id="mute-btn" class="absolute top-4 right-4 z-20 bg-black/40 hover:bg-black/60 p-2 rounded-full border border-white/10 transition-all text-white flex items-center justify-center w-10 h-10" style="display: none;">
+            <i id="mute-icon" class="fa-solid fa-volume-high text-sm"></i>
+        </button>
+
+        <!-- Main Canvas -->
+        <canvas id="gameCanvas" class="w-full h-full block cursor-pointer"></canvas>
+
+        <!-- Start Screen Overlay -->
+        <div id="start-screen" class="absolute inset-0 bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center px-6 text-center transition-all duration-300">
+            <div class="animate-bounce mb-4 text-6xl drop-shadow-[0_4px_10px_rgba(245,158,11,0.5)]">🐤</div>
+            <h1 class="retro-font text-2xl md:text-3xl text-amber-400 tracking-wider mb-2 drop-shadow-md">FLAPPY BIRD</h1>
+            <p class="text-slate-300 text-sm mb-8 max-w-xs">Flap your wings, dodge the pipes, and set the ultimate high score!</p>
+            
+            <button id="start-btn" class="bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-600 hover:to-yellow-500 text-slate-900 font-extrabold text-lg px-8 py-4 rounded-2xl shadow-[0_4px_20px_rgba(245,158,11,0.4)] transform hover:scale-105 active:scale-95 transition-all w-64 uppercase tracking-wider">
+                Start Flapping
+            </button>
+
+            <div class="mt-8 flex flex-col items-center gap-2 text-slate-400 text-xs">
+                <span class="font-bold text-slate-300">Controls</span>
+                <div class="flex gap-4">
+                    <span><kbd class="px-2 py-1 bg-slate-800 rounded border border-slate-700 text-slate-300">Space</kbd> or <kbd class="px-2 py-1 bg-slate-800 rounded border border-slate-700 text-slate-300">Up Arrow</kbd></span>
+                    <span>•</span>
+                    <span><i class="fa-solid fa-hand-pointer mr-1"></i> Tap / Click Anywhere</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Screen Overlay -->
+        <div id="gameover-screen" class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center px-6 text-center transition-all duration-300 hidden">
+            <div class="text-5xl mb-3">💥</div>
+            <h2 class="retro-font text-2xl text-rose-500 mb-6 drop-shadow">GAME OVER</h2>
+            
+            <!-- Score Card -->
+            <div class="bg-slate-900/80 border border-slate-700 rounded-2xl p-6 w-72 mb-8 shadow-xl">
+                <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-800">
+                    <span class="text-slate-400 text-sm">Score</span>
+                    <span id="final-score" class="retro-font text-xl text-white">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400 text-sm flex items-center gap-1">
+                        <i class="fa-solid fa-crown text-amber-500 text-xs"></i> Best Score
+                    </span>
+                    <span id="final-best" class="retro-font text-xl text-amber-400">0</span>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3 w-64">
+                <button id="restart-btn" class="bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-600 hover:to-teal-500 text-slate-950 font-extrabold text-lg px-6 py-3.5 rounded-2xl shadow-[0_4px_15px_rgba(16,185,129,0.3)] transform hover:scale-105 active:scale-95 transition-all uppercase tracking-wider">
+                    Flap Again
+                </button>
+                <button id="home-btn" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm px-6 py-2.5 rounded-xl transition-all border border-slate-700">
+                    Main Menu
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Web Audio Sound Synthesizer ---
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+
+            playFlap() {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(320, this.ctx.currentTime + 0.12);
+
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.15);
+            }
+
+            playPoint() {
+                if (this.muted) return;
+                this.init();
+                const osc1 = this.ctx.createOscillator();
+                const osc2 = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc1.connect(gain);
+                osc2.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc1.type = 'sine';
+                osc2.type = 'sine';
+
+                // Golden high pitch chord
+                osc1.frequency.setValueAtTime(523.25, this.ctx.currentTime); // C5
+                osc1.frequency.setValueAtTime(659.25, this.ctx.currentTime + 0.08); // E5
+
+                osc2.frequency.setValueAtTime(783.99, this.ctx.currentTime); // G5
+                osc2.frequency.setValueAtTime(1046.50, this.ctx.currentTime + 0.08); // C6
+
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.3);
+
+                osc1.start();
+                osc1.stop(this.ctx.currentTime + 0.3);
+                osc2.start();
+                osc2.stop(this.ctx.currentTime + 0.3);
+            }
+
+            playHit() {
+                if (this.muted) return;
+                this.init();
+                // Low rumble crash
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(40, this.ctx.currentTime + 0.3);
+
+                gain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.45);
+
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.45);
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        // --- Game Setup ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Setup dimensions dynamically to preserve quality
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Core Game Constants & Settings
+        const GRAVITY = 0.45;
+        const FLAP_STRENGTH = -7.5;
+        const PIPE_SPEED = 2.4;
+        const PIPE_SPAWN_RATE = 105; // spawn pipe every X frames
+        const PIPE_GAP = 145; // opening gap size
+        const MIN_PIPE_HEIGHT = 50;
+
+        // Game State Variables
+        let gameState = 'START'; // START, PLAYING, GAMEOVER
+        let score = 0;
+        let highScore = parseInt(localStorage.getItem('flappy_best') || '0', 10);
+        let frames = 0;
+
+        // Update initial displays
+        document.getElementById('best-display').textContent = highScore;
+
+        // Player Bird Object
+        const bird = {
+            x: 75,
+            y: 250,
+            radius: 14,
+            velocity: 0,
+            angle: 0,
+            flapIndex: 0,
+            
+            reset() {
+                this.y = canvas.height * 0.4;
+                this.velocity = 0;
+                this.angle = 0;
+                this.flapIndex = 0;
+            },
+
+            flap() {
+                this.velocity = FLAP_STRENGTH;
+                sfx.playFlap();
+                // Spawn a quick puff of white particles below the bird
+                for(let i=0; i<4; i++) {
+                    particles.push(new FlapParticle(this.x - 5, this.y + 5));
+                }
+            },
+
+            update() {
+                // Gravity applies in playing state
+                if (gameState === 'PLAYING') {
+                    this.velocity += GRAVITY;
+                    this.y += this.velocity;
+
+                    // Handle angle based on velocity
+                    if (this.velocity < 3) {
+                        this.angle = Math.max(-0.4, this.angle - 0.08); // pitch up
+                    } else if (this.velocity > 5) {
+                        this.angle = Math.min(Math.PI / 2.2, this.angle + 0.07); // nosedive
+                    }
+                } else if (gameState === 'START') {
+                    // Gentle hover effect
+                    this.y = (canvas.height * 0.4) + Math.sin(frames * 0.08) * 12;
+                    this.angle = Math.sin(frames * 0.08) * 0.1;
+                }
+
+                // Keep wing animation running
+                if (frames % 6 === 0) {
+                    this.flapIndex = (this.flapIndex + 1) % 3;
+                }
+            },
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+
+                // Drawing cute stylized vector Bird
+                // Shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+                ctx.beginPath();
+                ctx.arc(2, 4, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Main yellow body
+                ctx.fillStyle = '#f59e0b'; // Tailwind Amber 500
+                ctx.strokeStyle = '#78350f'; // Border Amber 900
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Belly (lighter orange/yellow)
+                ctx.fillStyle = '#fef08a'; // Yellow 200
+                ctx.beginPath();
+                ctx.arc(-2, 3, this.radius * 0.7, 0, Math.PI, false);
+                ctx.fill();
+
+                // Wing
+                ctx.fillStyle = '#f59e0b';
+                ctx.save();
+                ctx.translate(-5, -2);
+                // Flapping swing rotation
+                const wingSwing = Math.sin(this.flapIndex * Math.PI * 0.6) * 0.4;
+                ctx.rotate(wingSwing);
+                ctx.beginPath();
+                ctx.ellipse(0, 0, 9, 6, 0.4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+
+                // Cute big Eye
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(5, -4, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#0f172a'; // Pupil
+                ctx.beginPath();
+                ctx.arc(6.5, -4.5, 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Beak
+                ctx.fillStyle = '#ea580c'; // Bright Orange
+                ctx.beginPath();
+                ctx.moveTo(11, -1);
+                ctx.lineTo(19, 1);
+                ctx.lineTo(11, 4);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.restore();
+            }
+        };
+
+        // --- Pipe Obstacles ---
+        class Pipe {
+            constructor() {
+                const availableHeight = canvas.height - PIPE_GAP - 80; // 80px buffer for bottom ground
+                this.topHeight = Math.floor(Math.random() * (availableHeight - MIN_PIPE_HEIGHT * 2)) + MIN_PIPE_HEIGHT;
+                this.bottomHeight = canvas.height - this.topHeight - PIPE_GAP;
+                this.x = canvas.width;
+                this.width = 62;
+                this.passed = false;
+            }
+
+            draw() {
+                ctx.save();
+                
+                // Color configuration: Green retro gradients with glowing highlights
+                const pipeGradient = ctx.createLinearGradient(this.x, 0, this.x + this.width, 0);
+                pipeGradient.addColorStop(0, '#15803d'); // Dark green
+                pipeGradient.addColorStop(0.3, '#22c55e'); // Bright green
+                pipeGradient.addColorStop(0.7, '#4ade80'); // Light green Highlight
+                pipeGradient.addColorStop(1, '#166534'); // Darkest green edge
+
+                // Shadow details
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+                ctx.shadowBlur = 8;
+                ctx.shadowOffsetX = 3;
+
+                // 1. Top Pipe
+                ctx.fillStyle = pipeGradient;
+                ctx.strokeStyle = '#052e16';
+                ctx.lineWidth = 3;
+                
+                ctx.beginPath();
+                ctx.rect(this.x, -10, this.width, this.topHeight + 10);
+                ctx.fill();
+                ctx.stroke();
+
+                // Lip on top pipe bottom edge
+                const lipHeight = 22;
+                const lipOverlap = 4;
+                ctx.beginPath();
+                ctx.rect(this.x - lipOverlap, this.topHeight - lipHeight, this.width + (lipOverlap * 2), lipHeight);
+                ctx.fill();
+                ctx.stroke();
+
+                // 2. Bottom Pipe
+                ctx.beginPath();
+                ctx.rect(this.x, canvas.height - this.bottomHeight, this.width, this.bottomHeight + 10);
+                ctx.fill();
+                ctx.stroke();
+
+                // Lip on bottom pipe top edge
+                ctx.beginPath();
+                ctx.rect(this.x - lipOverlap, canvas.height - this.bottomHeight, this.width + (lipOverlap * 2), lipHeight);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            update() {
+                this.x -= PIPE_SPEED;
+            }
+
+            isOutOfBounds() {
+                return this.x + this.width < 0;
+            }
+
+            collidesWith(birdObj) {
+                // Circle-Rect Collision check for both pipes
+                const birdLeft = birdObj.x - birdObj.radius + 3;
+                const birdRight = birdObj.x + birdObj.radius - 3;
+                const birdTop = birdObj.y - birdObj.radius + 3;
+                const birdBottom = birdObj.y + birdObj.radius - 3;
+
+                // Collide with Top Pipe
+                if (birdRight > this.x && birdLeft < this.x + this.width) {
+                    if (birdTop < this.topHeight || birdBottom > canvas.height - this.bottomHeight) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+
+        let pipes = [];
+
+        // --- Sparkle & Flap Particles ---
+        class FlapParticle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = -1.5 - Math.random() * 2;
+                this.vy = (Math.random() - 0.5) * 2;
+                this.alpha = 1;
+                this.size = Math.random() * 3 + 2;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= 0.04;
+            }
+            draw() {
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.alpha})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class StarParticle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 4;
+                this.vy = (Math.random() - 0.5) * 4 - 2;
+                this.alpha = 1;
+                this.size = Math.random() * 4 + 3;
+                this.color = ['#fbbf24', '#f59e0b', '#38bdf8', '#818cf8'][Math.floor(Math.random() * 4)];
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= 0.02;
+            }
+            draw() {
+                ctx.save();
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        let particles = [];
+
+        // --- Scrolling Parallax Layer Backgrounds ---
+        class BackgroundLayer {
+            constructor(color, speed, heightFactor, variation) {
+                this.color = color;
+                this.speed = speed;
+                this.heightFactor = heightFactor; // height as fraction of canvas
+                this.variation = variation; // bump/skyline height variation
+                this.offset = 0;
+            }
+
+            draw() {
+                const layerHeight = canvas.height * this.heightFactor;
+                const baseLine = canvas.height - layerHeight;
+
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.moveTo(0, canvas.height);
+                ctx.lineTo(0, baseLine);
+
+                // Build a scenic bumpy backdrop curve
+                for (let x = 0; x <= canvas.width + 10; x += 10) {
+                    const worldX = x + this.offset;
+                    const y = baseLine + Math.sin(worldX * 0.005) * this.variation + Math.cos(worldX * 0.012) * (this.variation * 0.5);
+                    ctx.lineTo(x, y);
+                }
+
+                ctx.lineTo(canvas.width, canvas.height);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            update() {
+                if (gameState === 'PLAYING') {
+                    this.offset += this.speed;
+                }
+            }
+        }
+
+        // Initialize layered background graphics (city/mountains/hills/clouds style)
+        const skyGradiant = ctx.createLinearGradient(0, 0, 0, canvas.height);
+        skyGradiant.addColorStop(0, '#020617'); // Darkest Slate
+        skyGradiant.addColorStop(0.5, '#0f172a'); // Rich Blue-Gray
+        skyGradiant.addColorStop(1, '#1e293b'); // Warm Slate Bottom
+
+        const bgLayers = [
+            new BackgroundLayer('rgba(30, 41, 59, 0.45)', 0.15, 0.45, 20), // Distant Mountains
+            new BackgroundLayer('rgba(51, 65, 85, 0.6)', 0.35, 0.3, 14),   // Midground Forest Line
+            new BackgroundLayer('rgba(71, 85, 105, 0.8)', 0.7, 0.15, 8),    // Foreground Hills
+        ];
+
+        // Draw dynamic scrolling clouds on top of sky
+        let clouds = [
+            { x: 50, y: 70, size: 40, speed: 0.1 },
+            { x: 220, y: 120, size: 60, speed: 0.15 },
+            { x: 380, y: 50, size: 30, speed: 0.08 }
+        ];
+
+        function drawClouds() {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+            clouds.forEach(cloud => {
+                ctx.beginPath();
+                ctx.arc(cloud.x, cloud.y, cloud.size, 0, Math.PI * 2);
+                ctx.arc(cloud.x + cloud.size * 0.6, cloud.y - cloud.size * 0.2, cloud.size * 0.8, 0, Math.PI * 2);
+                ctx.arc(cloud.x + cloud.size * 1.2, cloud.y, cloud.size * 0.7, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (gameState === 'PLAYING' || gameState === 'START') {
+                    cloud.x -= cloud.speed;
+                    if (cloud.x + cloud.size * 2 < 0) {
+                        cloud.x = canvas.width + 50;
+                        cloud.y = Math.random() * (canvas.height * 0.3) + 30;
+                    }
+                }
+            });
+        }
+
+        // Ground Floor Draw
+        function drawGround() {
+            const groundHeight = 35;
+            const groundY = canvas.height - groundHeight;
+
+            // Base ground
+            ctx.fillStyle = '#0f172a'; // Deep slate
+            ctx.fillRect(0, groundY, canvas.width, groundHeight);
+
+            // Ground highlights strip
+            ctx.fillStyle = '#1e293b';
+            ctx.fillRect(0, groundY, canvas.width, 4);
+
+            // Striped hazard green markings across the ground
+            ctx.strokeStyle = 'rgba(34, 197, 94, 0.15)';
+            ctx.lineWidth = 3;
+            const stripeSpacing = 20;
+            const shift = (frames * PIPE_SPEED) % stripeSpacing;
+            ctx.beginPath();
+            for (let x = -stripeSpacing; x < canvas.width + stripeSpacing; x += stripeSpacing) {
+                ctx.moveTo(x + shift, groundY + 4);
+                ctx.lineTo(x - 6 + shift, canvas.height);
+            }
+            ctx.stroke();
+        }
+
+        // --- Core Game Loops & Logic ---
+
+        function handleJump() {
+            if (gameState === 'START') {
+                gameState = 'PLAYING';
+                document.getElementById('start-screen').classList.add('hidden');
+                document.getElementById('mute-btn').style.display = 'flex';
+                bird.flap();
+            } else if (gameState === 'PLAYING') {
+                bird.flap();
+            }
+        }
+
+        function triggerGameOver() {
+            gameState = 'GAMEOVER';
+            sfx.playHit();
+            
+            // Check highscore
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('flappy_best', highScore);
+            }
+
+            // Update DOM displays
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('best-display').textContent = highScore;
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-best').textContent = highScore;
+
+            // Show screen
+            document.getElementById('gameover-screen').classList.remove('hidden');
+        }
+
+        function resetGame() {
+            score = 0;
+            pipes = [];
+            particles = [];
+            frames = 0;
+            bird.reset();
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('gameover-screen').classList.add('hidden');
+            gameState = 'PLAYING';
+        }
+
+        function goHome() {
+            score = 0;
+            pipes = [];
+            particles = [];
+            frames = 0;
+            bird.reset();
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('start-screen').classList.remove('hidden');
+            document.getElementById('mute-btn').style.display = 'none';
+            gameState = 'START';
+        }
+
+        // --- Master Game Loop ---
+        function updateAndRender() {
+            // 1. Draw Sky Base
+            ctx.fillStyle = skyGradiant;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 2. Draw Clouds
+            drawClouds();
+
+            // 3. Update & Draw scrolling environment backgrounds
+            bgLayers.forEach(layer => {
+                layer.update();
+                layer.draw();
+            });
+
+            // 4. Handle Pipes
+            if (gameState === 'PLAYING') {
+                if (frames % PIPE_SPAWN_RATE === 0) {
+                    pipes.push(new Pipe());
+                }
+            }
+
+            for (let i = pipes.length - 1; i >= 0; i--) {
+                pipes[i].update();
+                pipes[i].draw();
+
+                // Check Collisions
+                if (pipes[i].collidesWith(bird)) {
+                    triggerGameOver();
+                }
+
+                // Check Pass & Score
+                if (!pipes[i].passed && pipes[i].x + pipes[i].width < bird.x) {
+                    pipes[i].passed = true;
+                    score++;
+                    sfx.playPoint();
+                    document.getElementById('score-display').textContent = score;
+
+                    // Spawn celebratory gold star sparkles above bird
+                    for(let s=0; s<12; s++) {
+                        particles.push(new StarParticle(bird.x + 10, bird.y - 10));
+                    }
+                }
+
+                // Clean up old pipes
+                if (pipes[i].isOutOfBounds()) {
+                    pipes.splice(i, 1);
+                }
+            }
+
+            // 5. Update & Draw Bird
+            bird.update();
+            bird.draw();
+
+            // Ground crash check
+            const groundLimit = canvas.height - 35 - bird.radius;
+            if (bird.y > groundLimit) {
+                if (gameState === 'PLAYING') {
+                    triggerGameOver();
+                } else if (gameState !== 'GAMEOVER') {
+                    // Start screen hover boundary prevention
+                    bird.y = groundLimit;
+                }
+            }
+
+            // Ceiling boundary
+            if (bird.y - bird.radius < 0) {
+                bird.y = bird.radius;
+                bird.velocity = 0.2; // slight downward bounce
+            }
+
+            // 6. Draw ground
+            drawGround();
+
+            // 7. Render Particles
+            for (let p = particles.length - 1; p >= 0; p--) {
+                particles[p].update();
+                particles[p].draw();
+                if (particles[p].alpha <= 0) {
+                    particles.splice(p, 1);
+                }
+            }
+
+            frames++;
+            requestAnimationFrame(updateAndRender);
+        }
+
+        // --- Event Listeners & Interaction ---
+
+        // Controls
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                e.preventDefault(); // prevent scroll
+                handleJump();
+            }
+        });
+
+        // Click / Touch Canvas to Jump
+        canvas.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            handleJump();
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            handleJump();
+        }, { passive: false });
+
+        // Action Buttons
+        document.getElementById('start-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            sfx.init();
+            handleJump();
+        });
+
+        document.getElementById('restart-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            resetGame();
+        });
+
+        document.getElementById('home-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            goHome();
+        });
+
+        // Mute Button controls
+        const muteBtn = document.getElementById('mute-btn');
+        const muteIcon = document.getElementById('mute-icon');
+        muteBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            sfx.muted = !sfx.muted;
+            if (sfx.muted) {
+                muteIcon.className = 'fa-solid fa-volume-xmark text-sm text-rose-500';
+            } else {
+                muteIcon.className = 'fa-solid fa-volume-high text-sm';
+            }
+        });
+
+        // Run the main game cycle!
+        updateAndRender();
+    </script>
+</body>
+</html>
